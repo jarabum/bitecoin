@@ -3,19 +3,32 @@ use crate::{helpful_stuff, transaction::Transaction};
 // block struct
 #[derive(Debug)]
 pub struct Block {
-    pub height: u32,
+    pub height: usize,
     pub hash: String,
     pub prev_hash: String,
     pub nonce: u128,
     pub tx: Vec<Transaction>,
     pub tx_hash: String,
     pub timestamp: u64,
-    pub difficulty: u16,
+    pub difficulty: usize,
+}
+
+pub const HALVING_INTERVAL: usize = 300_000;
+pub const INITIAL_REWARD: u128 = 50 * 100_000_000; // 50 coins in base units
+
+// this returns the block reward
+pub fn get_block_reward(height: usize) -> u128 {
+    let halvings = height / HALVING_INTERVAL;
+    if halvings >= 64 {
+        0
+    } else {
+        INITIAL_REWARD >> halvings
+    }
 }
 
 impl Block {
     // use this to create a new block
-    pub fn new(height: u32, prev_hash: String, tx: Vec<Transaction>, difficulty: u16) -> Self {
+    pub fn new(height: usize, prev_hash: String, tx: Vec<Transaction>, difficulty: usize) -> Self {
         let mut block = Block {
             height,
             hash: String::new(),
@@ -33,6 +46,26 @@ impl Block {
         block
     }
 
+    // this creates a genesis block in the blockchain
+    // TODO: mine this block so its valid
+    pub fn genesis_block() -> Self {
+        let mut block = Block {
+            height: 0,
+            hash: String::new(),
+            prev_hash: "0".repeat(64),
+            nonce: 0,
+            tx: vec![Transaction::genesis_tx()],
+            tx_hash: String::new(),
+            timestamp: 123456, // TODO: change this timestamp to the same one that will be in transactions
+            difficulty: 6,
+        };
+
+        block.hash_tx();
+        block.hash = block.get_hash();
+
+        block
+    }
+
     // this hashes the transactions
     pub fn hash_tx(&mut self) {
         let mut data = String::new();
@@ -42,7 +75,6 @@ impl Block {
         }
 
         self.tx_hash = helpful_stuff::hash(data.as_str());
-        println!("{}", data);
     }
 
     // this returns the block hash
@@ -61,47 +93,4 @@ impl Block {
 
         payload
     }
-
-    /*
-    // this function checks the coinbase transaction
-    pub fn check_coinbase(&self, lookup: &dyn Fn(&str, u32) -> Option<u128>) -> Result<(), String> {
-        let first_tx = self.tx.first().ok_or("block has no transactions")?;
-
-        if !first_tx.is_coinbase() {
-            return Err("first transaction must be a coinbase transaction".into());
-        }
-        if first_tx.coinbase_height != Some(self.height) {
-            return Err("coinbase height mismatch".into());
-        }
-
-        if self.tx.iter().skip(1).any(|t| t.is_coinbase()) {
-            return Err("more than one coinbase".into());
-        }
-
-        let mut fees: u128 = 0;
-        for t in self.tx.iter().skip(1) {
-            let mut in_sum: u128 = 0;
-            for i in &t.inputs {
-                let amt = lookup(&i.prev_tx_id, i.output_index)
-                    .ok_or("input references unknown output")?;
-                in_sum = in_sum.checked_add(amt).ok_or("overflow")?;
-            }
-            let out_sum: u128 = t.outputs.iter().map(|o| o.amount).sum();
-            fees = fees
-                .checked_add(in_sum.checked_sub(out_sum).ok_or("outputs exceed inputs")?)
-                .ok_or("overflow")?;
-        }
-
-        let allowed = block_subsidy(self.height)
-            .checked_add(fees)
-            .ok_or("overflow")?;
-        let claimed: u128 = first_tx.outputs.iter().map(|o| o.amount).sum();
-
-        if claimed > allowed {
-            return Err(format!("coinbase claims {claimed}, max allowed {allowed}"));
-        }
-
-        Ok(())
-    }
-    */
 }
