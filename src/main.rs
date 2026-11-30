@@ -59,12 +59,16 @@ fn main() {
 
     println!("\n{:?}", coinbase);
 
-    let block = block::Block::new(
+    let mut block = block::Block::new(
         1,
         String::from("213b20e88a3b3353f62b527b638c6962ef77e254d5e60a0195f4805ff15105c6"),
         vec![coinbase],
-        0,
+        5,
     );
+
+    println!("mining block");
+    block.mine();
+    println!("mined block in {} attempts", block.nonce + 1);
 
     println!("\n{:?}", block);
     //println!("block hashing payload: {}", block.get_hashing_payload());
@@ -72,8 +76,8 @@ fn main() {
     let mut blockchain = blockchain::Blockchain::new();
     blockchain.add_block(block);
 
-    println!("\nlatest block: {:?}", blockchain.tip());
-    println!("blockchain height: {}", blockchain.height());
-    println!("blockchain block 0: {:?}", blockchain.get_block(0));
-    println!("is blockchain valid: {}", blockchain.is_valid());
+    //println!("\nlatest block: {:?}", blockchain.tip());
+    //println!("blockchain height: {}", blockchain.height());
+    //println!("blockchain block 0: {:?}", blockchain.get_block(0));
+    //println!("is blockchain valid: {}", blockchain.is_valid());
 }

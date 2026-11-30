@@ -132,7 +132,7 @@ impl Transaction {
             inputs: vec![],
             outputs: vec![OutputTx {
                 recipient: String::from("bite019296a8267f37029ee398f28d2fb9405ea9c097925399e727"),
-                amount: 50,
+                amount: helpful_stuff::to_satoshi(50).expect("invalid amount"),
             }],
             timestamp: 123456, // TODO: change this timestamp
             id: String::new(),
@@ -197,5 +197,29 @@ impl Transaction {
         for input in &mut self.inputs {
             input.signature = signature.clone();
         }
+    }
+
+    pub fn get_fee(&self, lookup: &dyn Fn(&str, u32) -> Option<u128>) -> Result<u128, String> {
+        let mut total_inputs: u128 = 0;
+        let mut total_outputs: u128 = 0;
+
+        for i in &self.inputs {
+            let amount = lookup(i.prev_tx_id.as_str(), i.output_index)
+                .ok_or("input references unknown output")?;
+
+            total_inputs = total_inputs.checked_add(amount).ok_or("amount overflow")?;
+        }
+
+        for o in &self.outputs {
+            total_outputs = total_outputs
+                .checked_add(o.amount)
+                .ok_or("amount overflow")?;
+        }
+
+        let return_val = total_inputs
+            .checked_sub(total_outputs)
+            .ok_or("outputs are bigger than inputs")?;
+
+        Ok(return_val)
     }
 }

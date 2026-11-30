@@ -3,7 +3,7 @@ use crate::{helpful_stuff, transaction::Transaction};
 // block struct
 #[derive(Debug)]
 pub struct Block {
-    pub height: usize,
+    pub height: u32,
     pub hash: String,
     pub prev_hash: String,
     pub nonce: u128,
@@ -28,7 +28,7 @@ pub fn get_block_reward(height: usize) -> u128 {
 
 impl Block {
     // use this to create a new block
-    pub fn new(height: usize, prev_hash: String, tx: Vec<Transaction>, difficulty: usize) -> Self {
+    pub fn new(height: u32, prev_hash: String, tx: Vec<Transaction>, difficulty: usize) -> Self {
         let mut block = Block {
             height,
             hash: String::new(),
@@ -92,5 +92,24 @@ impl Block {
         );
 
         payload
+    }
+
+    // this returns the mined hash of the block
+    pub fn mine(&mut self) -> String {
+        self.hash_tx();
+
+        let hash = loop {
+            let hash = self.get_hash();
+
+            if hash.starts_with("0".repeat(self.difficulty).as_str()) {
+                break hash;
+            }
+
+            self.nonce += 1;
+        };
+
+        self.hash = hash.clone();
+
+        hash
     }
 }
