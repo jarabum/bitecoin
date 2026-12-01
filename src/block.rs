@@ -34,21 +34,19 @@ impl Block {
     }
 
     // this creates a genesis block in the blockchain
-    // TODO: mine this block so its valid
     pub fn genesis_block() -> Self {
         let mut block = Block {
             height: 0,
-            hash: String::new(),
+            hash: String::from("000054aff3b8cfb2a70ad110f84b629c2731104e7be00493754b20ea108d421e"),
             prev_hash: "0".repeat(64),
-            nonce: 0,
+            nonce: 164379,
             tx: vec![Transaction::genesis_tx()],
             tx_hash: String::new(),
-            timestamp: 123456, // TODO: change this timestamp to the same one that will be in transactions
-            difficulty: 6,
+            timestamp: 123456, // TODO: change this timestamp to something better
+            difficulty: 4,
         };
 
         block.hash_tx();
-        block.hash = block.get_hash();
 
         block
     }
