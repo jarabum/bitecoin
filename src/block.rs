@@ -3,7 +3,7 @@ use crate::{helpful_stuff, transaction::Transaction};
 // block struct
 #[derive(Debug)]
 pub struct Block {
-    pub height: usize,
+    pub height: u32,
     pub hash: String,
     pub prev_hash: String,
     pub nonce: u128,
@@ -13,22 +13,9 @@ pub struct Block {
     pub difficulty: usize,
 }
 
-pub const HALVING_INTERVAL: usize = 300_000;
-pub const INITIAL_REWARD: u128 = 50 * 100_000_000; // 50 coins in base units
-
-// this returns the block reward
-pub fn get_block_reward(height: usize) -> u128 {
-    let halvings = height / HALVING_INTERVAL;
-    if halvings >= 64 {
-        0
-    } else {
-        INITIAL_REWARD >> halvings
-    }
-}
-
 impl Block {
     // use this to create a new block
-    pub fn new(height: usize, prev_hash: String, tx: Vec<Transaction>, difficulty: usize) -> Self {
+    pub fn new(height: u32, prev_hash: String, tx: Vec<Transaction>, difficulty: usize) -> Self {
         let mut block = Block {
             height,
             hash: String::new(),
@@ -47,34 +34,37 @@ impl Block {
     }
 
     // this creates a genesis block in the blockchain
-    // TODO: mine this block so its valid
     pub fn genesis_block() -> Self {
         let mut block = Block {
             height: 0,
-            hash: String::new(),
+            hash: String::from("000054aff3b8cfb2a70ad110f84b629c2731104e7be00493754b20ea108d421e"),
             prev_hash: "0".repeat(64),
-            nonce: 0,
+            nonce: 164379,
             tx: vec![Transaction::genesis_tx()],
             tx_hash: String::new(),
-            timestamp: 123456, // TODO: change this timestamp to the same one that will be in transactions
-            difficulty: 6,
+            timestamp: 123456, // TODO: change this timestamp to something better
+            difficulty: 4,
         };
 
         block.hash_tx();
-        block.hash = block.get_hash();
 
         block
     }
 
     // this hashes the transactions
     pub fn hash_tx(&mut self) {
+        self.tx_hash = self.get_tx_hash();
+    }
+
+    // this returns the transaction hash
+    pub fn get_tx_hash(&self) -> String {
         let mut data = String::new();
 
         for tx in self.tx.iter() {
             data += &format!("tx:{};", tx.get_id().as_str());
         }
 
-        self.tx_hash = helpful_stuff::hash(data.as_str());
+        helpful_stuff::hash(data.as_str())
     }
 
     // this returns the block hash
@@ -92,5 +82,24 @@ impl Block {
         );
 
         payload
+    }
+
+    // this returns the mined hash of the block
+    pub fn mine(&mut self) -> String {
+        self.hash_tx();
+
+        let hash = loop {
+            let hash = self.get_hash();
+
+            if hash.starts_with("0".repeat(self.difficulty).as_str()) {
+                break hash;
+            }
+
+            self.nonce = self.nonce.checked_add(1).expect("nonce overflow"); // TODO: make this not panic
+        };
+
+        self.hash = hash.clone();
+
+        hash
     }
 }
