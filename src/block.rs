@@ -13,19 +13,6 @@ pub struct Block {
     pub difficulty: usize,
 }
 
-pub const HALVING_INTERVAL: usize = 300_000;
-pub const INITIAL_REWARD: u128 = 50 * 100_000_000; // 50 coins in base units
-
-// this returns the block reward
-pub fn get_block_reward(height: usize) -> u128 {
-    let halvings = height / HALVING_INTERVAL;
-    if halvings >= 64 {
-        0
-    } else {
-        INITIAL_REWARD >> halvings
-    }
-}
-
 impl Block {
     // use this to create a new block
     pub fn new(height: u32, prev_hash: String, tx: Vec<Transaction>, difficulty: usize) -> Self {

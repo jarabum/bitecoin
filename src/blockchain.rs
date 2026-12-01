@@ -1,9 +1,25 @@
 use crate::block::Block;
+use crate::transaction::Transaction;
 
 // main blockchain struct
 #[derive(Debug)]
 pub struct Blockchain {
     chain: Vec<Block>,
+    pub mempool: Vec<Transaction>,
+    pub difficulty: usize,
+}
+
+pub const HALVING_INTERVAL: usize = 300_000;
+pub const INITIAL_REWARD: u128 = 50 * 100_000_000; // 50 coins in base units
+
+// this returns the block reward
+pub fn get_block_reward(height: usize) -> u128 {
+    let halvings = height / HALVING_INTERVAL;
+    if halvings >= 64 {
+        0
+    } else {
+        INITIAL_REWARD >> halvings
+    }
 }
 
 impl Blockchain {
@@ -11,6 +27,8 @@ impl Blockchain {
     pub fn new() -> Self {
         Blockchain {
             chain: vec![Block::genesis_block()],
+            mempool: Vec::new(),
+            difficulty: 4,
         }
     }
 
@@ -62,5 +80,39 @@ impl Blockchain {
         }
 
         true
+    }
+
+    // this mines a block adds it to the blockchain and returns it
+    pub fn mine_block(
+        &mut self,
+        miner_addr: &str,
+        lookup: &dyn Fn(&str, u32) -> Option<u128>,
+    ) -> Result<(), String> {
+        let tip = self.tip().ok_or("chain is empty")?;
+        let height: u32 = tip.height + 1;
+        let prev_hash = tip.hash.clone();
+
+        let mut fees: u128 = 0;
+        for tx in &self.mempool {
+            fees = fees
+                .checked_add(tx.get_fee(lookup)?)
+                .ok_or("fee overflow")?;
+        }
+
+        let amount = get_block_reward(height.try_into().unwrap())
+            .checked_add(fees)
+            .ok_or("amount overflow")?;
+        let coinbase = Transaction::new_coinbase(miner_addr, amount, height);
+
+        let mut txs = vec![coinbase];
+        txs.extend(std::mem::take(&mut self.mempool));
+
+        let mut block = Block::new(height, prev_hash, txs, self.difficulty);
+        block.mine();
+
+        self.add_block(block);
+        self.mempool.clear();
+
+        Ok(())
     }
 }
