@@ -53,13 +53,18 @@ impl Block {
 
     // this hashes the transactions
     pub fn hash_tx(&mut self) {
+        self.tx_hash = self.get_tx_hash();
+    }
+
+    // this returns the transaction hash
+    pub fn get_tx_hash(&self) -> String {
         let mut data = String::new();
 
         for tx in self.tx.iter() {
             data += &format!("tx:{};", tx.get_id().as_str());
         }
 
-        self.tx_hash = helpful_stuff::hash(data.as_str());
+        helpful_stuff::hash(data.as_str())
     }
 
     // this returns the block hash
@@ -90,7 +95,7 @@ impl Block {
                 break hash;
             }
 
-            self.nonce += 1;
+            self.nonce = self.nonce.checked_add(1).expect("nonce overflow"); // TODO: make this not panic
         };
 
         self.hash = hash.clone();

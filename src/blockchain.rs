@@ -9,11 +9,11 @@ pub struct Blockchain {
     pub difficulty: usize,
 }
 
-pub const HALVING_INTERVAL: usize = 300_000;
+pub const HALVING_INTERVAL: u32 = 300_000;
 pub const INITIAL_REWARD: u128 = 50 * 100_000_000; // 50 coins in base units
 
 // this returns the block reward
-pub fn get_block_reward(height: usize) -> u128 {
+pub fn get_block_reward(height: u32) -> u128 {
     let halvings = height / HALVING_INTERVAL;
     if halvings >= 64 {
         0
@@ -75,6 +75,10 @@ impl Blockchain {
             }
 
             if current.height != previous.height + 1 {
+                return false;
+            }
+
+            if current.tx_hash != current.get_tx_hash() {
                 return false;
             }
         }

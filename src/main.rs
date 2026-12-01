@@ -76,22 +76,6 @@ fn main() {
 
     println!("\n{:?}", coinbase);
 
-    let mut block = block::Block::new(
-        1,
-        String::from("213b20e88a3b3353f62b527b638c6962ef77e254d5e60a0195f4805ff15105c6"),
-        vec![coinbase],
-        4,
-    );
-
-    println!("mining block");
-    block.mine();
-    println!("mined block in {} attempts", block.nonce + 1);
-
-    println!("\n{:?}", block);
-    //println!("block hashing payload: {}", block.get_hashing_payload());
-
-    blockchain.add_block(block);
-
     println!("\nmining pending transactions");
     blockchain
         .mine_block(wallet.address.as_str(), &lookup)
