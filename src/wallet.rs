@@ -1,5 +1,4 @@
 use crate::helpful_stuff;
-use crate::helpful_stuff::ADDR_VERSION;
 
 // wallet struct
 pub struct Wallet {
@@ -27,17 +26,7 @@ impl Wallet {
 
     // this gets an address from a public key hex and sets address to it
     pub fn set_address(&mut self) {
-        const PUB_KEY_HASH_LENGTH: usize = 32;
-        const CHECKSUM_LENGTH: usize = 16;
-
-        let full_hash = helpful_stuff::hash(self.pub_key.as_str());
-
-        let first_half = String::from("bite") + ADDR_VERSION + &full_hash[0..PUB_KEY_HASH_LENGTH];
-
-        let checksum_full = helpful_stuff::hash(first_half.as_str());
-        let checksum_half = &checksum_full[0..CHECKSUM_LENGTH];
-
-        self.address = first_half + checksum_half;
+        self.address = helpful_stuff::get_address(self.pub_key.as_str())
     }
 
     // this signs some data and returns it

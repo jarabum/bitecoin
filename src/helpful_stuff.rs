@@ -58,6 +58,21 @@ pub fn verify_address(address: &str) -> bool {
     &hash(body)[0..16] == checksum
 }
 
+// This returns address that is made from a public key
+pub fn get_address(pub_key_hex: &str) -> String {
+    const PUB_KEY_HASH_LENGTH: usize = 32;
+    const CHECKSUM_LENGTH: usize = 16;
+
+    let full_hash = hash(pub_key_hex);
+
+    let first_half = String::from("bite") + ADDR_VERSION + &full_hash[0..PUB_KEY_HASH_LENGTH];
+
+    let checksum_full = hash(first_half.as_str());
+    let checksum_half = &checksum_full[0..CHECKSUM_LENGTH];
+
+    first_half + checksum_half
+}
+
 // this signs some data with a private key hex and returns the signature
 pub fn sign(priv_key_hex: &str, data: &str) -> String {
     let priv_key_bytes: [u8; 32] = hex::decode(priv_key_hex)
