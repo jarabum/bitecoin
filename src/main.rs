@@ -3,6 +3,7 @@ mod blockchain;
 mod helpful_stuff;
 mod transaction;
 mod wallet;
+// TODO: change the code to use Transaction instead of transaction::Transaction etc.
 
 use std::collections::HashMap;
 
@@ -24,7 +25,7 @@ fn main() {
             },
             transaction::OutputTx {
                 amount: helpful_stuff::to_satoshi(10).expect("amount too large"),
-                recipient: String::from("bite...alice"),
+                recipient: wallet.address.clone(),
             },
         ),
         (
@@ -34,23 +35,29 @@ fn main() {
             },
             transaction::OutputTx {
                 amount: helpful_stuff::to_satoshi(4).expect("amount too large"),
-                recipient: String::from("bite...alice"),
+                recipient: wallet.address.clone(),
             },
         ),
     ]);
 
-    let mut utxos: HashMap<(String, u32), u128> = HashMap::new();
+    let mut utxos: HashMap<(String, u32), transaction::OutputTx> = HashMap::new();
 
     utxos.insert(
         (String::from("ab12..."), 0),
-        helpful_stuff::to_satoshi(10).expect("amount too large"),
+        transaction::OutputTx {
+            amount: helpful_stuff::to_satoshi(10).expect("amount too large"),
+            recipient: wallet.address.clone(),
+        },
     );
     utxos.insert(
         (String::from("cd34..."), 1),
-        helpful_stuff::to_satoshi(4).expect("amount too large"),
+        transaction::OutputTx {
+            amount: helpful_stuff::to_satoshi(4).expect("amount too large"),
+            recipient: wallet.address.clone(),
+        },
     );
 
-    let lookup = |tx_id: &str, index: u32| utxos.get(&(String::from(tx_id), index)).copied();
+    let lookup = |tx_id: &str, index: u32| utxos.get(&(String::from(tx_id), index)).cloned();
 
     let mut blockchain = blockchain::Blockchain::new();
 
@@ -62,19 +69,16 @@ fn main() {
         spendable,
     ) {
         Ok(tx) => {
+            match tx.validate_tx(&lookup) {
+                Ok(_) => println!("is transaction valid: true"),
+                Err(e) => println!("error when validating transaction: {e}"),
+            }
+            // TODO: create a method in blockchain for this ---v that also checks the transaction
             blockchain.mempool.insert(0, tx);
             //println!("\nfull transaction payload: {}", tx.full_payload());
         }
         Err(e) => println!("error while creating transaction: {e}"),
     }
-
-    let coinbase = transaction::Transaction::new_coinbase(
-        "sajkfsbabafs",
-        helpful_stuff::to_satoshi(10).expect("amount too large"),
-        1,
-    );
-
-    println!("\n{:?}", coinbase);
 
     println!("\nmining pending transactions");
     blockchain

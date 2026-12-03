@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use crate::{helpful_stuff, wallet::Wallet};
 
 // main transaction struct
@@ -20,7 +22,7 @@ pub struct InputTx {
 }
 
 // output transaction struct
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct OutputTx {
     pub recipient: String,
     pub amount: u128,
@@ -199,15 +201,18 @@ impl Transaction {
         }
     }
 
-    pub fn get_fee(&self, lookup: &dyn Fn(&str, u32) -> Option<u128>) -> Result<u128, String> {
+    // this returns the transaction fee
+    pub fn get_fee(&self, lookup: &dyn Fn(&str, u32) -> Option<OutputTx>) -> Result<u128, String> {
         let mut total_inputs: u128 = 0;
         let mut total_outputs: u128 = 0;
 
         for i in &self.inputs {
-            let amount = lookup(i.prev_tx_id.as_str(), i.output_index)
+            let output = lookup(i.prev_tx_id.as_str(), i.output_index)
                 .ok_or("input references unknown output")?;
 
-            total_inputs = total_inputs.checked_add(amount).ok_or("amount overflow")?;
+            total_inputs = total_inputs
+                .checked_add(output.amount)
+                .ok_or("amount overflow")?;
         }
 
         for o in &self.outputs {
@@ -221,5 +226,75 @@ impl Transaction {
             .ok_or("outputs are bigger than inputs")?;
 
         Ok(return_val)
+    }
+
+    pub fn validate_tx(
+        &self,
+        lookup: &dyn Fn(&str, u32) -> Option<OutputTx>,
+    ) -> Result<(), String> {
+        if self.outputs.is_empty() || self.inputs.is_empty() {
+            return Err("inputs or outputs are empty".into());
+        }
+
+        if self.id != self.get_id() {
+            return Err("invalid transaction id".into());
+        }
+
+        let mut total_outputs: u128 = 0;
+
+        for o in &self.outputs {
+            if o.amount == 0 {
+                return Err("output amount is 0".into());
+            }
+
+            if !helpful_stuff::verify_address(o.recipient.as_str()) {
+                return Err("output leads to an invalid address".into());
+            }
+
+            total_outputs = total_outputs
+                .checked_add(o.amount)
+                .ok_or("output amount overflow")?;
+        }
+
+        let mut checked_inputs: HashSet<(String, u32)> = HashSet::new();
+        let mut total_inputs: u128 = 0;
+        let signing_payload = self.signing_payload();
+
+        for i in &self.inputs {
+            let output =
+                lookup(&i.prev_tx_id, i.output_index).ok_or("input references unknown output")?;
+
+            if i.pub_key.len() != 64 || !i.pub_key.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return Err("invalid public key format".into());
+            }
+
+            let expected_address = helpful_stuff::get_address(i.pub_key.as_str());
+
+            if output.recipient != expected_address {
+                return Err("input does not belong to this wallet".into());
+            }
+
+            total_inputs = total_inputs
+                .checked_add(output.amount)
+                .ok_or("input amount overflow")?;
+
+            if !helpful_stuff::verify_signature(
+                i.pub_key.as_str(),
+                i.signature.as_str(),
+                signing_payload.as_str(),
+            ) {
+                return Err("invalid signature".into());
+            }
+
+            if !checked_inputs.insert((i.prev_tx_id.clone(), i.output_index)) {
+                return Err("duplicate inputs inside transaction".into());
+            }
+        }
+
+        if total_inputs < total_outputs {
+            return Err("outputs exceed inputs".into());
+        }
+
+        Ok(())
     }
 }

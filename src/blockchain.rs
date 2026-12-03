@@ -1,5 +1,5 @@
 use crate::block::Block;
-use crate::transaction::Transaction;
+use crate::transaction::{OutputTx, Transaction};
 
 // main blockchain struct
 #[derive(Debug)]
@@ -90,7 +90,7 @@ impl Blockchain {
     pub fn mine_block(
         &mut self,
         miner_addr: &str,
-        lookup: &dyn Fn(&str, u32) -> Option<u128>,
+        lookup: &dyn Fn(&str, u32) -> Option<OutputTx>,
     ) -> Result<(), String> {
         let tip = self.tip().ok_or("chain is empty")?;
         let height: u32 = tip.height + 1;
@@ -103,7 +103,7 @@ impl Blockchain {
                 .ok_or("fee overflow")?;
         }
 
-        let amount = get_block_reward(height.try_into().unwrap())
+        let amount = get_block_reward(height)
             .checked_add(fees)
             .ok_or("amount overflow")?;
         let coinbase = Transaction::new_coinbase(miner_addr, amount, height);
@@ -115,7 +115,6 @@ impl Blockchain {
         block.mine();
 
         self.add_block(block);
-        self.mempool.clear();
 
         Ok(())
     }
