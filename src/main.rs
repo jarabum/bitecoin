@@ -3,7 +3,12 @@ mod blockchain;
 mod helpful_stuff;
 mod transaction;
 mod wallet;
-// TODO: change the code to use Transaction instead of transaction::Transaction etc.
+
+use crate::blockchain::Blockchain;
+use crate::transaction::OutPoint;
+use crate::transaction::OutputTx;
+use crate::transaction::Transaction;
+use crate::wallet::Wallet;
 
 use std::collections::HashMap;
 
@@ -11,47 +16,47 @@ use std::collections::HashMap;
 fn main() {
     println!("bitecoin\n");
 
-    let wallet = wallet::Wallet::new();
+    let wallet = Wallet::new();
 
     println!("wallet private key: {}", wallet.priv_key);
     println!("wallet public key: {}", wallet.pub_key);
     println!("wallet address: {}\n", wallet.address);
 
-    let spendable: Vec<(transaction::OutPoint, transaction::OutputTx)> = Vec::from([
+    let spendable: Vec<(OutPoint, OutputTx)> = Vec::from([
         (
-            transaction::OutPoint {
+            OutPoint {
                 tx_id: String::from("ab12..."),
                 index: 0,
             },
-            transaction::OutputTx {
+            OutputTx {
                 amount: helpful_stuff::to_satoshi(10).expect("amount too large"),
                 recipient: wallet.address.clone(),
             },
         ),
         (
-            transaction::OutPoint {
+            OutPoint {
                 tx_id: String::from("cd34..."),
                 index: 1,
             },
-            transaction::OutputTx {
+            OutputTx {
                 amount: helpful_stuff::to_satoshi(4).expect("amount too large"),
                 recipient: wallet.address.clone(),
             },
         ),
     ]);
 
-    let mut utxos: HashMap<(String, u32), transaction::OutputTx> = HashMap::new();
+    let mut utxos: HashMap<(String, u32), OutputTx> = HashMap::new();
 
     utxos.insert(
         (String::from("ab12..."), 0),
-        transaction::OutputTx {
+        OutputTx {
             amount: helpful_stuff::to_satoshi(10).expect("amount too large"),
             recipient: wallet.address.clone(),
         },
     );
     utxos.insert(
         (String::from("cd34..."), 1),
-        transaction::OutputTx {
+        OutputTx {
             amount: helpful_stuff::to_satoshi(4).expect("amount too large"),
             recipient: wallet.address.clone(),
         },
@@ -59,9 +64,9 @@ fn main() {
 
     let lookup = |tx_id: &str, index: u32| utxos.get(&(String::from(tx_id), index)).cloned();
 
-    let mut blockchain = blockchain::Blockchain::new();
+    let mut blockchain = Blockchain::new();
 
-    match transaction::Transaction::new(
+    match Transaction::new(
         &wallet,
         "bite0122b086f0b8031378fed567f91ad5ac078e1d190734a6bc63",
         helpful_stuff::to_satoshi(10).expect("amount too large"),
