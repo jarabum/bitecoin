@@ -5,7 +5,7 @@ use crate::transaction::{OutputTx, Transaction};
 #[derive(Debug)]
 pub struct Blockchain {
     chain: Vec<Block>,
-    pub mempool: Vec<Transaction>,
+    mempool: Vec<Transaction>,
     pub difficulty: usize,
 }
 
@@ -50,6 +50,17 @@ impl Blockchain {
     // this returns a block at a specific height
     pub fn get_block(&self, height: usize) -> Option<&Block> {
         self.chain.get(height)
+    }
+
+    // this adds a transaction to the mempool
+    pub fn add_to_mempool(
+        &mut self,
+        tx: Transaction,
+        lookup: &dyn Fn(&str, u32) -> Option<OutputTx>,
+    ) -> Result<(), String> {
+        tx.validate_tx(lookup)?;
+        self.mempool.push(tx);
+        Ok(())
     }
 
     // this returns true if the blockchain is valid

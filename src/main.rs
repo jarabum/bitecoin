@@ -78,8 +78,12 @@ fn main() {
                 Ok(_) => println!("is transaction valid: true"),
                 Err(e) => println!("error when validating transaction: {e}"),
             }
+
             // TODO: create a method in blockchain for this ---v that also checks the transaction
-            blockchain.mempool.insert(0, tx);
+            match blockchain.add_to_mempool(tx, &lookup) {
+                Ok(_) => println!("added transaction to mempool"),
+                Err(e) => println!("error while adding transaction to the mempool: {e}"),
+            }
             //println!("\nfull transaction payload: {}", tx.full_payload());
         }
         Err(e) => println!("error while creating transaction: {e}"),
