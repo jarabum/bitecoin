@@ -107,7 +107,19 @@ impl Transaction {
 
     // this returns true if the transaction is a coinbase transaction
     pub fn is_coinbase(&self) -> bool {
-        self.inputs.is_empty()
+        if !self.inputs.is_empty() {
+            return false;
+        }
+
+        if self.outputs.len() != 1 {
+            return false;
+        }
+
+        if self.coinbase_height.is_none() {
+            return false;
+        }
+
+        true
     }
 
     // this creates a new coinbase transaction
@@ -228,16 +240,21 @@ impl Transaction {
         Ok(return_val)
     }
 
+    // this validates a transaction and returns Ok(()) if its valid
     pub fn validate_tx(
         &self,
         lookup: &dyn Fn(&str, u32) -> Option<OutputTx>,
     ) -> Result<(), String> {
-        if self.outputs.is_empty() || self.inputs.is_empty() {
-            return Err("inputs or outputs are empty".into());
-        }
-
         if self.id != self.get_id() {
             return Err("invalid transaction id".into());
+        }
+
+        if self.coinbase_height.is_some() {
+            return Err("transaction has a coinbase height".into());
+        }
+
+        if self.outputs.is_empty() {
+            return Err("outputs are empty".into());
         }
 
         let mut total_outputs: u128 = 0;
@@ -256,11 +273,19 @@ impl Transaction {
                 .ok_or("output amount overflow")?;
         }
 
+        if self.inputs.is_empty() {
+            return Err("inputs are empty".into());
+        }
+
         let mut checked_inputs: HashSet<(String, u32)> = HashSet::new();
         let mut total_inputs: u128 = 0;
         let signing_payload = self.signing_payload();
 
         for i in &self.inputs {
+            if !checked_inputs.insert((i.prev_tx_id.clone(), i.output_index)) {
+                return Err("duplicate inputs inside transaction".into());
+            }
+
             let output =
                 lookup(&i.prev_tx_id, i.output_index).ok_or("input references unknown output")?;
 
@@ -285,14 +310,43 @@ impl Transaction {
             ) {
                 return Err("invalid signature".into());
             }
-
-            if !checked_inputs.insert((i.prev_tx_id.clone(), i.output_index)) {
-                return Err("duplicate inputs inside transaction".into());
-            }
         }
 
         if total_inputs < total_outputs {
             return Err("outputs exceed inputs".into());
+        }
+
+        Ok(())
+    }
+
+    // this validates a coinbase transaction and returns Ok(()) if its valid
+    pub fn validate_coinbase(&self, current_block_height: u32) -> Result<(), String> {
+        if !self.is_coinbase() {
+            return Err("transaction isnt a coinbase transaction".into());
+        }
+
+        if self.id != self.get_id() {
+            return Err("invalid transaction id".into());
+        }
+
+        if current_block_height != self.coinbase_height.unwrap() {
+            return Err("invalid coinbase height".into());
+        }
+
+        let mut total_outputs: u128 = 0;
+
+        for o in &self.outputs {
+            if o.amount == 0 {
+                return Err("output amount is 0".into());
+            }
+
+            if !helpful_stuff::verify_address(o.recipient.as_str()) {
+                return Err("output leads to an invalid address".into());
+            }
+
+            total_outputs = total_outputs
+                .checked_add(o.amount)
+                .ok_or("output amount overflow")?;
         }
 
         Ok(())

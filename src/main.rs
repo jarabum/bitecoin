@@ -85,12 +85,30 @@ fn main() {
         Err(e) => println!("error while creating transaction: {e}"),
     }
 
-    println!("\nmining pending transactions");
-    blockchain
-        .mine_block(wallet.address.as_str(), &lookup)
-        .expect("invalid transaction data");
+    let genesis_tx = Transaction::genesis_tx();
 
-    println!("mined block: {:?}", blockchain.tip());
+    match genesis_tx.validate_coinbase(0) {
+        Ok(_) => println!("genesis tx is valid"),
+        Err(e) => println!("error while verifying genesis tx: {e}"),
+    }
+
+    let coinbase_tx = Transaction::new_coinbase(
+        "bite01dfc006cba2e19fd1e1423278427c9278286b60e39ed525ca",
+        helpful_stuff::to_satoshi(45).expect("amount too large"),
+        4,
+    );
+
+    match coinbase_tx.validate_coinbase(4) {
+        Ok(_) => println!("coinbase tx is valid"),
+        Err(e) => println!("error while verifying coinbase tx: {e}"),
+    }
+
+    println!("\nmining pending transactions");
+
+    match blockchain.mine_block(wallet.address.as_str(), &lookup) {
+        Ok(_) => println!("mined block: {:?}", blockchain.tip().unwrap()),
+        Err(e) => println!("error while mining block: {e}"),
+    }
 
     //println!("\nlatest block: {:?}", blockchain.tip());
     //println!("blockchain height: {}", blockchain.height());
