@@ -1,4 +1,5 @@
 use crate::block::Block;
+use crate::block::get_block_reward;
 use crate::transaction::{OutputTx, Transaction};
 
 // main blockchain struct
@@ -7,19 +8,6 @@ pub struct Blockchain {
     chain: Vec<Block>,
     mempool: Vec<Transaction>,
     pub difficulty: usize,
-}
-
-pub const HALVING_INTERVAL: u32 = 300_000;
-pub const INITIAL_REWARD: u128 = 50 * 100_000_000; // 50 coins in base units
-
-// this returns the block reward
-pub fn get_block_reward(height: u32) -> u128 {
-    let halvings = height / HALVING_INTERVAL;
-    if halvings >= 64 {
-        0
-    } else {
-        INITIAL_REWARD >> halvings
-    }
 }
 
 impl Blockchain {
@@ -33,8 +21,14 @@ impl Blockchain {
     }
 
     // use this to add a block
-    pub fn add_block(&mut self, block: Block) {
+    pub fn add_block(
+        &mut self,
+        block: Block,
+        lookup: &dyn Fn(&str, u32) -> Option<OutputTx>,
+    ) -> Result<(), String> {
+        block.validate_block(self.tip().ok_or("blockchain is empty")?, lookup)?;
         self.chain.push(block);
+        Ok(())
     }
 
     // this returns the latest block
@@ -125,8 +119,9 @@ impl Blockchain {
         let mut block = Block::new(height, prev_hash, txs, self.difficulty);
         block.mine();
 
-        self.add_block(block);
-
-        Ok(())
+        match self.add_block(block, lookup) {
+            Ok(_) => Ok(()),
+            Err(e) => Err(format!("error while adding block to the blockchain: {e}")),
+        }
     }
 }

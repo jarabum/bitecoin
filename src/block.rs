@@ -1,4 +1,9 @@
-use crate::{helpful_stuff, transaction::Transaction};
+use std::collections::HashSet;
+
+use crate::{
+    helpful_stuff,
+    transaction::{OutputTx, Transaction},
+};
 
 // block struct
 #[derive(Debug)]
@@ -11,6 +16,19 @@ pub struct Block {
     pub tx_hash: String,
     pub timestamp: u64,
     pub difficulty: usize,
+}
+
+pub const HALVING_INTERVAL: u32 = 300_000;
+pub const INITIAL_REWARD: u128 = 50 * 100_000_000; // 50 coins in satoshis
+
+// this returns the block reward
+pub fn get_block_reward(height: u32) -> u128 {
+    let halvings = height / HALVING_INTERVAL;
+    if halvings >= 64 {
+        0
+    } else {
+        INITIAL_REWARD >> halvings
+    }
 }
 
 impl Block {
@@ -107,5 +125,73 @@ impl Block {
         self.hash = hash.clone();
 
         hash
+    }
+
+    // this validates a block and returns Ok(()) if its valid
+    pub fn validate_block(
+        &self,
+        prev_block: &Block,
+        lookup: &dyn Fn(&str, u32) -> Option<OutputTx>,
+    ) -> Result<(), String> {
+        if self.height != (prev_block.height + 1) {
+            return Err("invalid block height".into());
+        }
+
+        if self.prev_hash != prev_block.hash {
+            return Err("invalid previous block hash".into());
+        }
+
+        if self.tx_hash != self.get_tx_hash() {
+            return Err("invalid transaction hash".into());
+        }
+
+        if self.hash != self.get_hash() {
+            return Err("invalid block hash".into());
+        }
+
+        if !self.hash.starts_with("0".repeat(self.difficulty).as_str()) {
+            return Err("block isnt mined".into());
+        }
+
+        if self.timestamp < prev_block.timestamp {
+            return Err("invalid block timestamp".into());
+        }
+
+        match self.tx.first() {
+            Some(tx) => tx.validate_coinbase(self.height)?,
+            None => return Err("block has no transactions".into()),
+        }
+
+        let mut total_fees: u128 = 0;
+        let mut checked_inputs: HashSet<(String, u32)> = HashSet::new();
+        let mut seen_ids: HashSet<String> = HashSet::new();
+
+        for tx in self.tx.iter().skip(1) {
+            tx.validate_tx(lookup)?;
+
+            if !seen_ids.insert(tx.id.clone()) {
+                return Err("duplicate transaction in block".into());
+            }
+
+            for i in tx.inputs.iter() {
+                if !checked_inputs.insert((i.prev_tx_id.clone(), i.output_index)) {
+                    return Err("duplicate inputs inside transaction".into());
+                }
+            }
+
+            total_fees = total_fees
+                .checked_add(tx.get_fee(lookup)?)
+                .ok_or("fee overflow")?;
+        }
+
+        let total = get_block_reward(self.height)
+            .checked_add(total_fees)
+            .ok_or("total amount overflow")?;
+
+        if self.tx.first().unwrap().outputs.first().unwrap().amount > total {
+            return Err("coinbase reward is bigger than allowed".into());
+        }
+
+        Ok(())
     }
 }

@@ -4,6 +4,7 @@ mod helpful_stuff;
 mod transaction;
 mod wallet;
 
+use crate::block::Block;
 use crate::blockchain::Blockchain;
 use crate::transaction::OutPoint;
 use crate::transaction::OutputTx;
@@ -112,6 +113,27 @@ fn main() {
     match blockchain.mine_block(wallet.address.as_str(), &lookup) {
         Ok(_) => println!("mined block: {:?}", blockchain.tip().unwrap()),
         Err(e) => println!("error while mining block: {e}"),
+    }
+
+    let mut random_block = Block::new(
+        2,
+        blockchain.tip().unwrap().get_hash(),
+        vec![Transaction::new_coinbase(
+            "bite01dcc75cce1a59f2a301e92d0814c4053ba93c5d35f589f161",
+            50,
+            2,
+        )],
+        4,
+    );
+
+    println!("\nmining random block");
+    random_block.mine();
+
+    println!("mined block: {:?}", random_block);
+
+    match random_block.validate_block(blockchain.tip().unwrap(), &lookup) {
+        Ok(_) => println!("random block is valid"),
+        Err(e) => println!("error while validating random block: {e}"),
     }
 
     //println!("\nlatest block: {:?}", blockchain.tip());
