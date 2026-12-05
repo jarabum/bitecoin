@@ -95,7 +95,13 @@ impl Block {
                 break hash;
             }
 
-            self.nonce = self.nonce.checked_add(1).expect("nonce overflow"); // TODO: make this not panic
+            match self.nonce.checked_add(1) {
+                Some(next_nonce) => self.nonce = next_nonce,
+                None => {
+                    self.nonce = 0;
+                    self.timestamp = helpful_stuff::get_time();
+                }
+            }
         };
 
         self.hash = hash.clone();
