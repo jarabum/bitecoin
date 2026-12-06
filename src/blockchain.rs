@@ -1,25 +1,13 @@
 use crate::block::Block;
-use crate::transaction::Transaction;
+use crate::block::get_block_reward;
+use crate::transaction::{OutputTx, Transaction};
 
 // main blockchain struct
 #[derive(Debug)]
 pub struct Blockchain {
     chain: Vec<Block>,
-    pub mempool: Vec<Transaction>,
+    mempool: Vec<Transaction>,
     pub difficulty: usize,
-}
-
-pub const HALVING_INTERVAL: u32 = 300_000;
-pub const INITIAL_REWARD: u128 = 50 * 100_000_000; // 50 coins in base units
-
-// this returns the block reward
-pub fn get_block_reward(height: u32) -> u128 {
-    let halvings = height / HALVING_INTERVAL;
-    if halvings >= 64 {
-        0
-    } else {
-        INITIAL_REWARD >> halvings
-    }
 }
 
 impl Blockchain {
@@ -33,8 +21,14 @@ impl Blockchain {
     }
 
     // use this to add a block
-    pub fn add_block(&mut self, block: Block) {
+    pub fn add_block(
+        &mut self,
+        block: Block,
+        lookup: &dyn Fn(&str, u32) -> Option<OutputTx>,
+    ) -> Result<(), String> {
+        block.validate_block(self.tip().ok_or("blockchain is empty")?, lookup)?;
         self.chain.push(block);
+        Ok(())
     }
 
     // this returns the latest block
@@ -50,6 +44,17 @@ impl Blockchain {
     // this returns a block at a specific height
     pub fn get_block(&self, height: usize) -> Option<&Block> {
         self.chain.get(height)
+    }
+
+    // this adds a transaction to the mempool
+    pub fn add_to_mempool(
+        &mut self,
+        tx: Transaction,
+        lookup: &dyn Fn(&str, u32) -> Option<OutputTx>,
+    ) -> Result<(), String> {
+        tx.validate_tx(lookup)?;
+        self.mempool.push(tx);
+        Ok(())
     }
 
     // this returns true if the blockchain is valid
@@ -90,7 +95,7 @@ impl Blockchain {
     pub fn mine_block(
         &mut self,
         miner_addr: &str,
-        lookup: &dyn Fn(&str, u32) -> Option<u128>,
+        lookup: &dyn Fn(&str, u32) -> Option<OutputTx>,
     ) -> Result<(), String> {
         let tip = self.tip().ok_or("chain is empty")?;
         let height: u32 = tip.height + 1;
@@ -103,7 +108,7 @@ impl Blockchain {
                 .ok_or("fee overflow")?;
         }
 
-        let amount = get_block_reward(height.try_into().unwrap())
+        let amount = get_block_reward(height)
             .checked_add(fees)
             .ok_or("amount overflow")?;
         let coinbase = Transaction::new_coinbase(miner_addr, amount, height);
@@ -114,9 +119,9 @@ impl Blockchain {
         let mut block = Block::new(height, prev_hash, txs, self.difficulty);
         block.mine();
 
-        self.add_block(block);
-        self.mempool.clear();
-
-        Ok(())
+        match self.add_block(block, lookup) {
+            Ok(_) => Ok(()),
+            Err(e) => Err(format!("error while adding block to the blockchain: {e}")),
+        }
     }
 }
