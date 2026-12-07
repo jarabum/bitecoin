@@ -4,12 +4,12 @@ mod helpful_stuff;
 mod transaction;
 mod wallet;
 
-use crate::block::Block;
-use crate::blockchain::Blockchain;
-use crate::transaction::OutPoint;
-use crate::transaction::OutputTx;
-use crate::transaction::Transaction;
-use crate::wallet::Wallet;
+use crate::{
+    block::Block,
+    blockchain::Blockchain,
+    transaction::{OutPoint, OutputTx, Transaction},
+    wallet::Wallet,
+};
 
 use std::collections::HashMap;
 

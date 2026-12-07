@@ -1,6 +1,7 @@
-use crate::block::Block;
-use crate::block::get_block_reward;
-use crate::transaction::{OutputTx, Transaction};
+use crate::{
+    block::{Block, get_block_reward},
+    transaction::{OutputTx, Transaction},
+};
 
 // main blockchain struct
 #[derive(Debug)]
